@@ -12,8 +12,8 @@ DATASET:
 MODEL:
   ALPHA_MEAN: [1.,2.,4.,8.]
   ALPHA_STD: [0.5]
-  THETA_MEAN: [4.]
-  THETA_STD: 1.
+  BETA_MEAN: [4.]
+  BETA_STD: 1.
   ACTIVATION: $torch.nn.GELU
   BIAS: True
   BIDIRECTIONAL: False

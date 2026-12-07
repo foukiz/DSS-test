@@ -8,8 +8,8 @@ MODEL:
   ACTIVATION: $torch.nn.GELU
   ALPHA_MEAN: [1.]      #### test parametre ####
   ALPHA_STD: [0.1]      #### test parametre ####
-  THETA_MEAN: [0.5]     #### test parametre ####
-  THETA_STD: [0.1]      #### test parametre ####
+  BETA_MEAN: [0.5]     #### test parametre ####
+  BETA_STD: [0.1]      #### test parametre ####
   BIAS: True
   BIDIRECTIONAL: False
   DROPOUT: 0.1

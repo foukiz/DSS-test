@@ -1,4 +1,4 @@
-PROJECT: "IMDB_gamma_complex"
+PROJECT: "IMDB_gamma_complex_plus"
 DATASET:
   NAME: IMDB
   MAX_LEN: 2048
@@ -6,16 +6,19 @@ DATASET:
   TRAIN_SIZE: 25000
   VAL_SIZE: 12500
 MODEL:
+  DT_MIN: [0.0001]                        #### test parameter ####
+  DT_MAX: [0.01]                           #### test parameter ####
   ALPHA_MEAN: [1.]
   ALPHA_STD: [0.1]
-  BETA_MEAN: [4.,1.,2.]           #### test parameter ####
-  BETA_STD: [0.1]
+  BETA_MEAN: [5.]           #### test parameter ####
+  BETA_STD: [10.]
   THETA_MEAN: [0.]
-  THETA_STD: [0.005,1.]           #### test parameter ####
+  THETA_STD: [0.01]           #### test parameter ####
+  N_KERNELS: [5]                       #### test parameter ####
   ACTIVATION: $torch.nn.GELU
   BIAS: True
   BIDIRECTIONAL: False
-  DROPOUT: 0.1                    #### test parameter ####
+  DROPOUT: 0.                   #### test parameter ####
   ENCODING: embedding
   INPUT_SIZE: 128
   KERNEL_VERSION: gamma_complex
@@ -39,11 +42,14 @@ TRAIN:
   N_EPOCHS: 40
   OPTIMIZER: $torch.optim.AdamW
   OPTIMIZER_CONFIG:
-    lr: [0.01]                 #### test parameter ####
+    lr: [0.01,0.005]                 #### test parameter ####
     weight_decay: 0.
-  SCHEDULER: $torch.optim.lr_scheduler.ReduceLROnPlateau
+#  SCHEDULER: $torch.optim.lr_scheduler.ReduceLROnPlateau
+#  SCHEDULER_CONFIG:
+#    patience: 10
+  SCHEDULER: $torch.optim.lr_scheduler.CosineAnnealingLR
   SCHEDULER_CONFIG:
-    patience: 10
+    T_max: 40
   TORCH_DEVICE: cpu
   TRACK_NORMS: True
   USE_TQDM: False

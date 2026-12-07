@@ -1,4 +1,4 @@
-PROJECT: "listops_gamma_complex"
+PROJECT: "listops_gamma_complex_plus"
 DATASET:
   NAME: ListOps
   MIN_LEN: 500
@@ -10,13 +10,16 @@ DATASET:
   VAL_SIZE: 2000
   GENERATE: False
 MODEL:
-  ALPHA_MEAN: [0.,]
-  ALPHA_STD: [0.1]
-  BETA_MEAN: [0.01]
-  BETA_STD: [1.]
-  THETA_MIN: [0.]
-  THETA_MAX: [6.28]
   ACTIVATION: $torch.nn.GELU
+  DT_MIN: [0.001]                        #### test parameter ####
+  DT_MAX: [0.1]                           #### test parameter ####
+  ALPHA_MEAN: [0.,1.]
+  ALPHA_STD: [0.1]
+  BETA_MEAN: [5.]                       #### test parameter ####
+  BETA_STD: [10.]                       #### test parameter ####
+  THETA_MEAN: [0.]
+  THETA_STD: [0.001]                     #### test parameter ####
+  N_KERNELS: [5]                       #### test parameter ####
   BIAS: True
   BIDIRECTIONAL: False
   DROPOUT: 0.
@@ -28,7 +31,7 @@ MODEL:
   NORMALIZATION: [batch_norm]
   POOLING: average
   PRENORM: False
-  SEED: [1112,0,712] #[712,8,93,74,812]
+  SEED: [1112,0] #[712,8,93,74,812]
   USE_LENGTHS: True
 TRAIN:
   BATCH_SIZE: 50
@@ -43,11 +46,14 @@ TRAIN:
   N_EPOCHS: 50
   OPTIMIZER: $torch.optim.AdamW
   OPTIMIZER_CONFIG:
-    lr: [0.001]
+    lr: [0.005]                              #### test parameter ####
     weight_decay: [0.01]
-  SCHEDULER: $torch.optim.lr_scheduler.ReduceLROnPlateau
+#  SCHEDULER: $torch.optim.lr_scheduler.ReduceLROnPlateau
+#  SCHEDULER_CONFIG:
+#    patience: 5
+  SCHEDULER: $torch.optim.lr_scheduler.CosineAnnealingLR
   SCHEDULER_CONFIG:
-    patience: 5
+    T_max: 50
   TORCH_DEVICE: cpu
   TRACK_NORMS: True
   USE_TQDM: False

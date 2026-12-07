@@ -1,4 +1,4 @@
-PROJECT: "AAN_gamma_complex"
+PROJECT: "AAN_gamma_complex_plus"
 DATASET:
   NAME: AAN
   MAX_LEN: 4000
@@ -6,16 +6,19 @@ DATASET:
   TRAIN_SIZE: 18089
   VAL_SIZE: 17436
 MODEL:
-  ALPHA_MEAN: [1.]
+  DT_MIN: [0.001]                        #### test parameter ####
+  DT_MAX: [0.1]                           #### test parameter ####
+  ALPHA_MEAN: [1.,0.]
   ALPHA_STD: [0.1]
-  BETA_MEAN: [1.,0.1]
-  BETA_STD: [0.1]
+  BETA_MEAN: [5.]
+  BETA_STD: [10.]
   THETA_MEAN: [0.]
   THETA_STD: [0.01]
+  N_KERNELS: [5]                       #### test parameter ####
   ACTIVATION: $torch.nn.GELU
   BIAS: True
   BIDIRECTIONAL: False
-  DROPOUT: 0.
+  DROPOUT: [0.1]                             #### test parameter ####
   ENCODING: embedding
   INPUT_SIZE: 256
   KERNEL_VERSION: gamma_complex
@@ -39,11 +42,14 @@ TRAIN:
   N_EPOCHS: 25
   OPTIMIZER: $torch.optim.AdamW
   OPTIMIZER_CONFIG:
-    lr: [0.002]
+    lr: [0.0005]                              #### test parameter ####
     weight_decay: 0.
-  SCHEDULER: $torch.optim.lr_scheduler.ReduceLROnPlateau
+#  SCHEDULER: $torch.optim.lr_scheduler.ReduceLROnPlateau
+#  SCHEDULER_CONFIG:
+#    patience: 20
+  SCHEDULER: $torch.optim.lr_scheduler.CosineAnnealingLR
   SCHEDULER_CONFIG:
-    patience: 20
+    T_max: 25
   TORCH_DEVICE: cpu
   TRACK_NORMS: True
   USE_TQDM: False

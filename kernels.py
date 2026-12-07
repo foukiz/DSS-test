@@ -153,8 +153,9 @@ class GammaExpectationKernel(nn.Module):
         dt_max=1e-1,
         alpha_mean=0.0,
         alpha_std=0.1,
-        theta_mean=1.0,
-        theta_std=1.,
+        beta_mean=1.0,
+        beta_std=1.,
+        n_kernels=1,
         epsilon=1e-3,           # avoids division by 0
         channels=1,
         **kwargs
@@ -162,17 +163,19 @@ class GammaExpectationKernel(nn.Module):
         #assert (alpha_mean > 0 or alpha_mean is None) and alpha_std >= 0 and theta_mean > 0 and theta_std >= 0, "alpha_mean, alpha_std, theta_mean, theta_std must be positive and alpha_std >= 0, theta_std >= 0"
         super().__init__()
         self.H = H
+        self.n_kernels = n_kernels
         self.epsilon = epsilon
 
         #if alpha_std is None: alpha_std = 10**(math.log10(abs(np.exp(alpha_mean))) - 1.)
-        log_dt, log_alpha, log_theta = self.init(H, dt_min, dt_max, alpha_mean, alpha_std, theta_mean, theta_std)
+        log_dt, log_alpha, log_beta = self.init(H, dt_min, dt_max, alpha_mean, alpha_std, beta_mean, beta_std)
         self.register_parameter('log_dt', torch.nn.Parameter(log_dt))
         self.register_parameter('log_alpha', torch.nn.Parameter(log_alpha))
-        self.register_parameter('log_theta', torch.nn.Parameter(log_theta))
+        self.register_parameter('log_beta', torch.nn.Parameter(log_beta))
         self.d = nn.Parameter(torch.ones(H))                        # [H]
 
-    def init(self, H, dt_min, dt_max, alpha_mean, alpha_std, theta_mean, theta_std):
+    def init(self, H, dt_min, dt_max, alpha_mean, alpha_std, beta_mean, beta_std):
         assert (alpha_mean + 1.) > self.epsilon, f"alpha_mean should be higher than epsilon = {self.epsilon}"
+        K = self.n_kernels
         log_dt = math.log(dt_min) + torch.rand(H) * (math.log(dt_max) - math.log(dt_min))
         #log_alpha = math.log(alpha_min + 1.) + torch.rand(H) * (math.log(alpha_max + 1.) - math.log(alpha_min + 1.))
         #log_theta = math.log(theta_min) + torch.rand(H) * (math.log(theta_max) - math.log(theta_min))
@@ -180,31 +183,34 @@ class GammaExpectationKernel(nn.Module):
         #    torch.empty(H), mean=alpha_mean, std=alpha_std, a=self.epsilon, b=float('inf'))
         alpha_mean_p1 = alpha_mean + 1.
         log_alpha = torch.nn.init.trunc_normal_(
-            torch.empty(H), mean=alpha_mean_p1, std=alpha_std, a=self.epsilon, b=float('inf')).log()
-        log_theta = torch.nn.init.trunc_normal_(
-            torch.empty(H), mean=theta_mean, std=theta_std, a=self.epsilon, b=float('inf')).log()
+            torch.empty(H, K), mean=alpha_mean_p1, std=alpha_std, a=self.epsilon, b=float('inf')).log()
+        log_beta = torch.nn.init.trunc_normal_(
+            torch.empty(H, K), mean=beta_mean, std=beta_std, a=self.epsilon, b=float('inf')).log()
 
-        return log_dt, log_alpha, log_theta
+        return log_dt, log_alpha, log_beta
 
     def forward(self, L, state=None):
-        Delta = self.log_dt.exp().unsqueeze(-1)                                   # [H 1]
-        theta = self.log_theta.exp().unsqueeze(-1) + self.epsilon                 # [H 1]
+        Delta = self.log_dt.exp()[..., None, None]                                # [H 1 1]
+        alpha = self.log_alpha.exp().unsqueeze(-1) - 1. + self.epsilon            # [H K 1]
+        beta = self.log_beta.exp().unsqueeze(-1) + self.epsilon                   # [H K 1]
         d = self.d.unsqueeze(-1)                                                  # [H 1]
-        alpha = self.log_alpha.exp().unsqueeze(-1) - 1. + self.epsilon            # [H 1]
 
-        # implémentation numériquement stable du kernel gamma:
-        beta = 1. + theta * Delta * torch.arange(L, device=theta.device, dtype=theta.dtype) # [H L]
+        alph_bet = torch.mul(alpha, beta)  # [H K 1]
+        bet_dt = torch.mul(beta, Delta)  # [H K 1]
+        gamma = 1. + torch.mul(bet_dt, torch.arange(L+1, device=alpha.device, dtype=alpha.dtype))
+        #gamma = 1. + torch.mul(Delta, bet_seq)  # [H K L]
+        gam_gamma = torch.div(gamma[..., 1:], gamma[..., :(-1)])  # [H K L]
 
-        # kernel = -1 / (alpha * theta) * exp(-alpha * log(beta)) * 
-        #                 exp(-alpha * log(1 + Delta * theta / beta) - 1)
+        factr1 = 1. / alph_bet
+        #factr2 = torch.exp(- alpha * torch.log(gamma))
+        factr2 = torch.pow(gamma[..., :(-1)], -alpha)
+        #factr3 = -torch.expm1(- alpha * torch.log(gam_gamma))
+        factr3 = torch.expm1(- alpha * torch.log(gam_gamma))
 
-        # log1p(x) = log(1 + x)    (optimisé pour x proche de 0)
-        u = -alpha * torch.log1p(Delta * theta / beta)        # [H L]
+        k = (factr1 * factr2 * factr3).sum(dim=1)  # sum over K kernels
+        k = d * k              # [H K L]
 
-        # expm1(x) = exp(x) - 1    (optimisé pour x proche de 0)
-        k = -d * (1 / (alpha * theta)) * torch.exp(-alpha * torch.log(beta)) * torch.expm1(u)    # [H L]
-
-        return k                                                    # [H L]
+        return k.float()                          # [H K L]
 
     def Order2DL_forward(self, L, state=None):
         raise NotImplementedError
@@ -212,8 +218,8 @@ class GammaExpectationKernel(nn.Module):
     def compute_norms(self, norm=1):
         with torch.no_grad():
             alpha_norm = (self.log_alpha.exp() - 1.).norm(norm).item() / self.log_alpha.numel()
-            theta_norm = self.log_theta.exp().norm(norm).item() / self.log_theta.numel()
-            norms = {'norms/alpha': alpha_norm, 'norms/theta': theta_norm}
+            beta_norm = self.log_beta.exp().norm(norm).item() / self.log_beta.numel()
+            norms = {'norms/alpha': alpha_norm, 'norms/beta': beta_norm}
         return norms
 
 
@@ -222,7 +228,7 @@ class GammaExpectationKernel(nn.Module):
 class GammaExpectationComplexKernel(nn.Module):
     """ Kernel computed as the expectation of (e^{Delta * X} - 1) / X * e^{Delta X j} where X
         is a Gamma distributed random variable with shape parameter alpha, and scale parameter
-        theta.
+        beta.
     """
     
     def __init__(
@@ -236,6 +242,8 @@ class GammaExpectationComplexKernel(nn.Module):
         beta_std=1.,
         theta_mean=0.0,
         theta_std=0.1,
+        n_kernels=1,
+        init='random',
         epsilon=1e-6,           # avoids division by 0
         channels=1,
         **kwargs
@@ -243,50 +251,66 @@ class GammaExpectationComplexKernel(nn.Module):
         #assert (alpha_mean > 0 or alpha_mean is None) and alpha_std >= 0 and theta_mean > 0 and theta_std >= 0, "alpha_mean, alpha_std, theta_mean, theta_std must be positive and alpha_std >= 0, theta_std >= 0"
         super().__init__()
         self.H = H
+        self.n_kernels = n_kernels
         self.epsilon = epsilon
-        
+
         #if alpha_std is None: alpha_std = 10**(math.log10(abs(np.exp(alpha_mean))) - 1.)
-        log_dt, log_alpha, log_beta, theta = self.init(H, dt_min, dt_max, alpha_mean, alpha_std, beta_mean, beta_std, theta_mean, theta_std)
+        log_dt, log_alpha, log_beta, theta = self.init(H, dt_min, dt_max, alpha_mean, alpha_std, beta_mean, beta_std, theta_mean, theta_std, init=init)
         self.register_parameter('log_dt', torch.nn.Parameter(log_dt))
         self.register_parameter('log_alpha', torch.nn.Parameter(log_alpha))
         self.register_parameter('log_beta', torch.nn.Parameter(log_beta))
         self.register_parameter('theta', torch.nn.Parameter(theta))
         self.d = nn.Parameter(torch.ones(H))                        # [H]
 
-    def init(self, H, dt_min, dt_max, alpha_mean, alpha_std, beta_mean, beta_std, theta_mean, theta_std):
+    def init(self, H, dt_min, dt_max, alpha_mean, alpha_std, beta_mean, beta_std, theta_mean, theta_std, init='hippo'):
         assert (alpha_mean + 1.) > self.epsilon, f"alpha_mean should be higher than epsilon = {self.epsilon}"
+        K = self.n_kernels
         log_dt = math.log(dt_min) + torch.rand(H) * (math.log(dt_max) - math.log(dt_min))
         alpha_mean_p1 = alpha_mean + 1.
         log_alpha = torch.nn.init.trunc_normal_(
-            torch.empty(H), mean=alpha_mean_p1, std=alpha_std, a=self.epsilon, b=float('inf')).log()
+            torch.empty(H, K), mean=alpha_mean_p1, std=alpha_std, a=self.epsilon, b=float('inf')).log()
         log_beta = torch.nn.init.trunc_normal_(
-            torch.empty(H), mean=beta_mean, std=beta_std, a=self.epsilon, b=float('inf')).log()
+            torch.empty(H, K), mean=beta_mean, std=beta_std, a=self.epsilon, b=float('inf')).log()
         theta = torch.nn.init.normal_(
             torch.empty(H), mean=theta_mean, std=theta_std)
         #theta = theta_min + torch.rand(H) * (theta_max - theta_min)  # theta in [theta_min, theta_max]
 
+        if init == 'hippo':
+            beta = torch.nn.init.trunc_normal_(
+                torch.empty(H, K), mean=beta_mean, std=beta_std, a=self.epsilon, b=float('inf'))
+            log_beta = beta.log()
+            log_alpha = (1. / (2. * beta) + 1.).log()
+
         return log_dt, log_alpha, log_beta, theta
 
     def forward(self, L, state=None):
-        Delta = self.log_dt.exp().unsqueeze(-1)                                   # [H 1]
-        alpha = self.log_alpha.exp().unsqueeze(-1) - 1. + self.epsilon            # [H 1]
-        beta = self.log_beta.exp().unsqueeze(-1) + self.epsilon                   # [H 1]
-        theta = self.theta.unsqueeze(-1)                                          # [H 1]
-        d = self.d.unsqueeze(-1)                                                  # [H 1]
+        Delta = self.log_dt.exp()[..., None, None]                                # [H 1 1]
+        alpha = self.log_alpha.exp().unsqueeze(-1) - 1. + self.epsilon            # [H K 1]
+        beta = self.log_beta.exp().unsqueeze(-1) + self.epsilon                   # [H K 1]
+        theta = self.theta[..., None, None]                                       # [H 1 1]
+        d = self.d[..., None]                                                     # [H 1]
 
-        expi_theta = torch.exp(1j * theta)                 # [H 1]
-        expmi_theta = torch.exp(-1j * theta)               # [H 1]
+        expi_theta = torch.exp(1j * theta)                 # [H 1 1]
+        expmi_theta = torch.exp(-1j * theta)               # [H 1 1]
 
         # Re(expi_theta) > 0
-        gamma = 1. - beta * Delta * expi_theta * torch.arange(L, device=alpha.device, dtype=alpha.dtype)  # [H L]
+        #eta = beta * Delta * expi_theta
+        exp_theta_dt = torch.mul(Delta, expi_theta)  # [H K 1]
+        bet_seq = torch.mul(beta, torch.arange(L+1, device=alpha.device, dtype=alpha.dtype))
+        #gamma = 1. - beta * Delta * expi_theta * torch.arange(L+1, device=alpha.device, dtype=alpha.dtype)  # [H K L]
+        gamma = 1. - torch.mul(exp_theta_dt, bet_seq)  # [H K L]
+        #gamma = 1. + torch.mul(exp_theta_dt, bet_seq)  # [H K L]
+        gam_gamma = torch.div(gamma[..., 1:], gamma[..., :(-1)])  # [H K L]
 
         factr1 = expmi_theta / (alpha * beta)
-        factr2 = torch.exp(- alpha * torch.log(gamma))
-        factr3 = torch.expm1(- alpha * torch.log1p(- beta * Delta * expi_theta / gamma))
+        #factr2 = torch.exp(- alpha * torch.log(gamma))
+        factr2 = torch.pow(gamma[..., :(-1)], -alpha)
+        factr3 = torch.expm1(- alpha * torch.log(gam_gamma))
 
-        k = d * (factr1 * factr2 * factr3)              # [H L]
+        k = (factr1 * factr2 * factr3).sum(dim=1)  # sum over K kernels
+        k = d * k              # [H K L]
 
-        return k.float()                          # [H L]
+        return k.float()                          # [H K L]
 
     def Order2DL_forward(self, L, state=None):
         raise NotImplementedError
@@ -319,6 +343,7 @@ class BasisKernel(nn.Module):
         w_std=0.1,
         theta_mean=0.0,
         theta_std=0.1,
+        n_kernels=1,
         epsilon=1e-6,           # avoids division by 0
         channels=1,
         **kwargs
@@ -326,8 +351,9 @@ class BasisKernel(nn.Module):
         #assert (alpha_mean > 0 or alpha_mean is None) and alpha_std >= 0 and theta_mean > 0 and theta_std >= 0, "alpha_mean, alpha_std, theta_mean, theta_std must be positive and alpha_std >= 0, theta_std >= 0"
         super().__init__()
         self.H = H
+        self.n_kernels = n_kernels
         self.epsilon = epsilon
-        
+
         #if alpha_std is None: alpha_std = 10**(math.log10(abs(np.exp(alpha_mean))) - 1.)
         log_dt, log_lambda, a, b, log_w, theta = self.init(H, dt_min, dt_max, lambda_mean, lambda_std, a_mean, a_std, b_mean, b_std, w_mean, w_std, theta_mean, theta_std)
         self.register_parameter('log_dt', torch.nn.Parameter(log_dt))
@@ -339,41 +365,43 @@ class BasisKernel(nn.Module):
 
     def init(self, H, dt_min, dt_max, lambda_mean, lambda_std, a_mean, a_std, b_mean, b_std, w_mean, w_std, theta_mean, theta_std):
         assert (lambda_mean + 1.) > self.epsilon, f"lambda_mean should be higher than epsilon = {self.epsilon}"
+        K = self.n_kernels
         log_dt = math.log(dt_min) + torch.rand(H) * (math.log(dt_max) - math.log(dt_min))
         log_lambda = torch.nn.init.trunc_normal_(
-            torch.empty(H), mean=lambda_mean, std=lambda_std, a=self.epsilon, b=float('inf')).log()
-        a = torch.nn.init.normal_(torch.empty(H), mean=a_mean, std=a_std)
-        b = torch.nn.init.normal_(torch.empty(H), mean=b_mean, std=b_std)
+            torch.empty(H, K), mean=lambda_mean, std=lambda_std, a=self.epsilon, b=float('inf')).log()
+        a = torch.nn.init.normal_(torch.empty(H, K), mean=a_mean, std=a_std)
+        b = torch.nn.init.normal_(torch.empty(H, K), mean=b_mean, std=b_std)
         log_w = torch.nn.init.trunc_normal_(
-            torch.empty(H), mean=w_mean, std=w_std, a=self.epsilon, b=float('inf')).log()
+            torch.empty(H, K), mean=w_mean, std=w_std, a=self.epsilon, b=float('inf')).log()
         theta = torch.nn.init.normal_(torch.empty(H), mean=theta_mean, std=theta_std)
 
         return log_dt, log_lambda, a, b, log_w, theta
 
     def forward(self, L, state=None):
-        Delta = self.log_dt.exp().unsqueeze(-1)
-        lbd = self.log_lambda.exp().unsqueeze(-1) + self.epsilon                  # [H 1]
-        a = self.a.unsqueeze(-1)                                                  # [H 1]
-        b = self.b.unsqueeze(-1)                                                  # [H 1]
-        w = self.log_w.exp().unsqueeze(-1) + self.epsilon                     # [H 1]
-        theta = self.theta.unsqueeze(-1)                                          # [H 1]
-        #d = self.d.unsqueeze(-1)                                                  # [H 1]
+        Delta = self.log_dt.exp()[..., None, None]                                # [H 1 1]
+        lbd = self.log_lambda.exp().unsqueeze(-1) + self.epsilon                  # [H K 1]
+        a = self.a.unsqueeze(-1)                                                  # [H K 1]
+        b = self.b.unsqueeze(-1)                                                  # [H K 1]
+        w = self.log_w.exp().unsqueeze(-1) + self.epsilon                         # [H K 1]
+        theta = self.theta[..., None, None]                                       # [H 1 1]
 
-        expi_theta = torch.exp(1j * theta)                 # [H 1]
-        expmi_theta = torch.exp(-1j * theta)               # [H 1]
+        expi_theta_dt = torch.mul(torch.exp(1j * theta), Delta)                 # [H 1 1]
+        expmi_theta = torch.exp(-1j * theta)               # [H 1 1]
         # w^2
         w_2 = torch.square(w)
 
         beta = lbd + (
-            torch.arange((L+1), device=a.device, dtype=a.dtype) * Delta * expi_theta)  # [H L+1]
-        # beta^2
-        beta_2 = torch.square(beta)
+            (torch.arange((L+1), device=a.device, dtype=a.dtype) * expi_theta_dt))  # [H K L+1]
         # beta_l * beta_(l-1)
-        bet_beta = torch.mul(beta[:, 1:], beta[:, :(-1)])  # [H L]
+        bet_beta = torch.mul(beta[..., 1:], beta[..., :(-1)])  # [H K L]
+        # beta^2
+        beta_2 = torch.square(beta)                        # [H K L+1]
 
-        k = expmi_theta * (b * torch.arctan(-expi_theta * Delta / (w + bet_beta)) + (
-            a / 2. * torch.log(torch.div(beta_2[:, 1:] + w_2, beta_2[:, :(-1)] + w_2)))
-        )                                              # [H L]
+        k = expmi_theta * (b * torch.arctan(-expi_theta_dt / (w + bet_beta)) + (
+            a / 2. * torch.log(torch.div(beta_2[..., 1:] + w_2, beta_2[..., :(-1)] + w_2)))
+        )                                              # [H K L]
+
+        k = k.sum(dim=1)  # sum over K kernels
 
         return k.float()                          # [H L]
 
