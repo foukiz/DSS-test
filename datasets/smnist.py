@@ -80,7 +80,8 @@ class sMNIST(Dataset):
 
         train_ds, val_ds = torch.utils.data.random_split(
             datasets.MNIST("data/mnist_data", train=True, download=True, transform=transform),
-            [self.train_size, self.val_size]
+            [self.train_size, self.val_size],
+            generator=torch.Generator().manual_seed(42)
         )
         test_ds = datasets.MNIST("data/mnist_data", train=False, transform=transform)
 

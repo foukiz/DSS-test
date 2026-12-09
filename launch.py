@@ -75,7 +75,8 @@ def make_dataset(name, **kwargs):
         'pathfinder': pathfinder.Pathfinder,
         'smnist': smnist.sMNIST,
         'pmnist': pmnist.pMNIST,
-        'ptb': ptb.PennTreebank
+        'ptb': ptb.PennTreebank,
+        
     }
     if low_name not in datasets:
         err_str = "{} is not a correct dataset name, accepted datasets are".format(low_name)

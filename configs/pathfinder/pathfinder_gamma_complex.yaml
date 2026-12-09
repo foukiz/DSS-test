@@ -30,7 +30,7 @@ MODEL:
   SEED: [1112] #[712,8,93,74,812]           #### test parameter ####
   USE_LENGTHS: False
 TRAIN:
-  BATCH_SIZE: 64
+  BATCH_SIZE: 100
   DISPLAY_EPOCH: True
   DISPLAY_EVERY: null
   LOSS_FN: $torch.nn.CrossEntropyLoss  #$torch.nn.BCEWithLogitsLoss  #BCE if the output of the model is unidimensional

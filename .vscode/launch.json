@@ -267,6 +267,17 @@
             ]
         },
         {
+            "name": "Debug pMNIST gamma complex",
+            "type": "debugpy",
+            "request": "launch",
+            "program": "${workspaceFolder}/launch.py",
+            "console": "integratedTerminal",
+            "args": [
+                "--config", "configs/pmnist/pmnist_gamma_complex.yaml",
+                "--use_tqdm"
+            ]
+        },
+        {
             "name": "Debug pMNIST S4",
             "type": "debugpy",
             "request": "launch",

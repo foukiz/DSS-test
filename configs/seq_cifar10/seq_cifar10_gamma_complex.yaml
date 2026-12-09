@@ -1,4 +1,4 @@
-PROJECT: "seq_CIFAR10_gamma_complex_hippo"
+PROJECT: "seq_CIFAR10_gamma_complex"
 DATASET:
   NAME: sCIFAR10
   TRAIN_SIZE: 45000
@@ -11,22 +11,22 @@ MODEL:
   ALPHA_STD: [0.1]
   BETA_MEAN: [5.]
   BETA_STD: [10.]
-  THETA_MEAN: [3.14159] #[0.]                 #### test parameter ####
-  THETA_STD: [0.1] #[10.]                 #### test parameter ####
+  THETA_MEAN: [0.]                 #### test parameter ####
+  THETA_STD: [10.]                 #### test parameter ####
   N_KERNELS: [5]                     #### test parameter ####
   BIAS: True
   BIDIRECTIONAL: False              #### test parameter ####
-  DROPOUT: 0.2
+  DROPOUT: [0.2]                           #### test parameter ####
   ENCODING: linear
-  INIT: hippo
+  INIT: random
   INPUT_SIZE: 512
   KERNEL_VERSION: gamma_complex
   N_LAYERS: 6
   NAME: DSS
-  NORMALIZATION: layer_norm
+  NORMALIZATION: batch_norm #layer_norm             #### test parameter ####
   POOLING: average 
   PRENORM: False
-  SEED: [1112,0] #[712,8,93,74,812]
+  SEED: [1112] #[712,8,93,74,812]
   USE_LENGTHS: False
 TRAIN:
   BATCH_SIZE: [50]
@@ -40,7 +40,7 @@ TRAIN:
   METRICS_CONFIG:
     task: multiclass
     num_classes: 10
-  N_EPOCHS: 300
+  N_EPOCHS: 250
   OPTIMIZER: $torch.optim.AdamW
   OPTIMIZER_CONFIG:
     lr: [0.004]
@@ -52,7 +52,7 @@ TRAIN:
 #    min_lr: 0.00004                          #### test parameter ####
   SCHEDULER: $torch.optim.lr_scheduler.CosineAnnealingLR
   SCHEDULER_CONFIG:
-    T_max: 300
+    T_max: 250
   TORCH_DEVICE: cpu
   TRACK_NORMS: False
   USE_TQDM: False

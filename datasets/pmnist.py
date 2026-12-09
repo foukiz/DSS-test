@@ -1,3 +1,5 @@
+from email import generator
+
 import torch
 import numpy as np
 from torchvision import datasets, transforms
@@ -66,10 +68,12 @@ class pMNIST(Dataset):
 
     def import_dataset(self):
 
-        torch.manual_seed(5544)
-        np.random.seed(5544)
-        permute = np.random.RandomState(92916)
-        permutation = torch.LongTensor(permute.permutation(self.seq_length))
+        #torch.manual_seed(5544)
+        #np.random.seed(5544)
+        #permute = np.random.RandomState(92916)
+        #permutation = torch.LongTensor(permute.permutation(self.seq_length), generator=torch.Generator().manual_seed(42))
+        generator = torch.Generator().manual_seed(42)
+        permutation = torch.randperm(self.seq_length, generator=generator)
 
         # this transform allows to download the mnist images in the flattened randomly-permuted shape
         transform = transforms.Compose([
@@ -81,7 +85,8 @@ class pMNIST(Dataset):
 
         train_ds, val_ds = torch.utils.data.random_split(
             datasets.MNIST("data/mnist_data", train=True, download=True, transform=transform),
-            [self.train_size, self.val_size]
+            [self.train_size, self.val_size],
+            generator=torch.Generator().manual_seed(42)
         )
         test_ds = datasets.MNIST("data/mnist_data", train=False, transform=transform)
 

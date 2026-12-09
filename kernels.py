@@ -197,7 +197,7 @@ class GammaExpectationKernel(nn.Module):
 
         alph_bet = torch.mul(alpha, beta)  # [H K 1]
         bet_dt = torch.mul(beta, Delta)  # [H K 1]
-        gamma = 1. + torch.mul(bet_dt, torch.arange(L+1, device=alpha.device, dtype=alpha.dtype))
+        gamma = 1. - torch.mul(bet_dt, torch.arange(L+1, device=alpha.device, dtype=alpha.dtype))
         #gamma = 1. + torch.mul(Delta, bet_seq)  # [H K L]
         gam_gamma = torch.div(gamma[..., 1:], gamma[..., :(-1)])  # [H K L]
 

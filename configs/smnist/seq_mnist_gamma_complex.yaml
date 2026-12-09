@@ -8,7 +8,7 @@ MODEL:
   DT_MIN: [0.001]                    #### test parameter ####
   DT_MAX: [0.1]                      #### test parameter ####
   ALPHA_MEAN: [0.]                    #### test parameter ####
-  ALPHA_STD: [0.01]                    #### test parameter ####
+  ALPHA_STD: [0.1]                    #### test parameter ####
   BETA_MEAN: [5.]
   BETA_STD: [10.]
   THETA_MEAN: [0.]                    #### test parameter ####
@@ -16,15 +16,18 @@ MODEL:
   N_KERNELS: [1]                     #### test parameter ####
   BIAS: True
   BIDIRECTIONAL: False
-  DROPOUT: [0.,0.1,0.2]
+  DROPOUT: [0.] #[0.,0.1,0.2]
   ENCODING: linear
+  INIT: random
   INPUT_SIZE: 128
+  KERNEL_VERSION: gamma_complex
   N_LAYERS: 4
-  NAME: gamma_complex
+  NAME: DSS
   NORMALIZATION: [layer_norm]
   POOLING: average
   PRENORM: False
   SEED: [1112] #[712,8,93,74,812]
+  USE_LENGTHS: False
 TRAIN:
   BATCH_SIZE: 50
   DISPLAY_EPOCH: True
@@ -35,18 +38,18 @@ TRAIN:
   METRICS_CONFIG:
     task: multiclass
     num_classes: 10
-  N_EPOCHS: 150
+  N_EPOCHS: 250
   OPTIMIZER:  $torch.optim.AdamW
   OPTIMIZER_CONFIG:
     lr: [0.001]
-    weight_decay: 0.1
+    weight_decay: [0.,0.01,0.05]
   #SCHEDULER: $torch.optim.lr_scheduler.StepLR
   #SCHEDULER_CONFIG:
   #  gamma: 1.
   #  step_size: 1
   SCHEDULER: $torch.optim.lr_scheduler.CosineAnnealingLR
   SCHEDULER_CONFIG:
-    T_max: 150
+    T_max: 250
   TORCH_DEVICE: cpu
   TRACK_NORMS: True
   USE_TQDM: False
