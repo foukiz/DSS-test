@@ -8,17 +8,17 @@ DATASET:
 MODEL:
   DT_MIN: [0.001]
   DT_MAX: [0.1]
-  ALPHA_MEAN: [1.] #[1.,2.,4.,8.]
+  ALPHA_MEAN: [2.] #[1.,2.,4.,8.]             #### test parameter - new version - alpha ####
   ALPHA_STD: [0.1]  
-  BETA_MEAN: [1.] #[5.]
-  BETA_STD: [0.1] #[10.]
+  BETA_MEAN: [5.] #[1.]
+  BETA_STD: [10.] #[0.1]
   N_KERNELS: [1,3,5]                          #### test parameter ####
   ACTIVATION: $torch.nn.GELU
   BIAS: True
   BIDIRECTIONAL: False
   DROPOUT: [0.,0.1]
   ENCODING: embedding
-  INPUT_SIZE: 16 #128                       #### test parameter ####
+  INPUT_SIZE: [128]                       #### test parameter ####
   KERNEL_VERSION: gamma
   N_LAYERS: 4
   NAME: DSS
@@ -37,17 +37,17 @@ TRAIN:
   METRICS_CONFIG:
     task: multiclass
     num_classes: 2
-  N_EPOCHS: 40
+  N_EPOCHS: 60 #40
   OPTIMIZER: $torch.optim.AdamW
   OPTIMIZER_CONFIG:
-    lr: [0.005]                               #### test parameter ####
+    lr: [0.005,0.01]                               #### test parameter ####
     weight_decay: 0.
 #  SCHEDULER: $torch.optim.lr_scheduler.ReduceLROnPlateau
 #  SCHEDULER_CONFIG:
 #    patience: 10
   SCHEDULER: $torch.optim.lr_scheduler.CosineAnnealingLR
   SCHEDULER_CONFIG:
-    T_max: 40
+    T_max: 60 #40
   TORCH_DEVICE: cpu
   TRACK_NORMS: True
   USE_TQDM: False

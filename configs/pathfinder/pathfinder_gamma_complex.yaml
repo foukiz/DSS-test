@@ -8,7 +8,7 @@ MODEL:
   ACTIVATION: $torch.nn.GELU
   DT_MIN: [0.001]                    #### test parameter ####
   DT_MAX: [0.1]                      #### test parameter ####
-  ALPHA_MEAN: [0.]                    #### test parameter ####
+  ALPHA_MEAN: [1.]                    #### test parameter - new version - alpha ####
   ALPHA_STD: [0.01]                    #### test parameter ####
   BETA_MEAN: [5.]
   BETA_STD: [10.]
