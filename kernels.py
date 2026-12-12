@@ -144,6 +144,11 @@ class GammaExpectationKernel(nn.Module):
     """ Kernel computed as the expectation of (e^{Delta * X} - 1) / X * e^{Delta X j} where X
         is a Gamma distributed random variable with shape parameter alpha, and scale parameter
         theta.
+
+        Trainable parameters:
+            - log_dt: logarithm of the discretization scale Delta
+            - log_alpha: logarithm of the shape parameter alpha -- > 0
+            - log_beta: logarithm of the scale parameter beta
     """
     
     def __init__(
@@ -183,7 +188,7 @@ class GammaExpectationKernel(nn.Module):
         #    torch.empty(H), mean=alpha_mean, std=alpha_std, a=self.epsilon, b=float('inf'))
         #alpha_mean_p1 = alpha_mean
         log_alpha = torch.nn.init.trunc_normal_(
-            torch.empty(H, K), mean=alpha_mean, std=alpha_std, a=(1.+self.epsilon), b=float('inf')).log()
+            torch.empty(H, K), mean=alpha_mean, std=alpha_std, a=self.epsilon, b=float('inf')).log()
         log_beta = torch.nn.init.trunc_normal_(
             torch.empty(H, K), mean=beta_mean, std=beta_std, a=self.epsilon, b=float('inf')).log()
 
@@ -229,6 +234,12 @@ class GammaExpectationComplexKernel(nn.Module):
     """ Kernel computed as the expectation of (e^{Delta * X} - 1) / X * e^{Delta X j} where X
         is a Gamma distributed random variable with shape parameter alpha, and scale parameter
         beta.
+
+        Trainable parameters:
+            - log_dt: logarithm of the discretization scale Delta
+            - log_alpha: logarithm of the shape parameter alpha -- > 0
+            - log_beta: logarithm of the scale parameter beta
+            - theta: phase parameter for the complex exponential -- expected between -pi/2 and pi/2
     """
     
     def __init__(
@@ -288,7 +299,7 @@ class GammaExpectationComplexKernel(nn.Module):
         #alpha = self.log_alpha.exp().unsqueeze(-1) - 1. + self.epsilon            # [H K 1]
         alpha = self.log_alpha.exp().unsqueeze(-1) + 1. + self.epsilon            # [H K 1]
         beta = self.log_beta.exp().unsqueeze(-1) + self.epsilon                   # [H K 1]
-        theta = self.theta[..., None, None]                                       # [H 1 1]
+        theta = self.theta.arctan()[..., None, None]                                       # [H 1 1]
         d = self.d[..., None]                                                     # [H 1]
 
         expi_theta = torch.exp(1j * theta)                 # [H 1 1]
@@ -301,7 +312,7 @@ class GammaExpectationComplexKernel(nn.Module):
         exp_dt = torch.mul(Delta, expi_theta)  # [H K 1]
         exp_dt_seq = torch.mul(exp_dt, torch.arange(L+1, device=alpha.device, dtype=alpha.dtype)[None, None, :])  # [H K L+1]
         #gamma = 1. - torch.mul(exp_dt, bet_seq)                        # [H K L]
-        gamma = beta - exp_dt_seq                                       # [H K L]
+        gamma = beta + exp_dt_seq                                       # [H K L]
         gam_gamma = torch.div(gamma[..., 1:], gamma[..., :(-1)])            # [H K L]
 
         #factr1 = expmi_theta / (alpha * beta)
@@ -310,7 +321,7 @@ class GammaExpectationComplexKernel(nn.Module):
         factr2 = torch.pow(gamma[..., :(-1)], m_alpha)
         factr3 = torch.expm1(m_alpha * torch.log(gam_gamma))
 
-        k = -(factr1 * factr2 * factr3).sum(dim=1)  # sum over K kernels
+        k = (factr1 * factr2 * factr3).sum(dim=1)  # sum over K kernels
         k = d * k              # [H K L]
 
         return k.float()                          # [H K L]

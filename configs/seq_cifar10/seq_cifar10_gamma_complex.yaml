@@ -7,12 +7,12 @@ MODEL:
   ACTIVATION: $torch.nn.GELU
   DT_MIN: [0.001]                    #### test parameter ####
   DT_MAX: [0.1]                      #### test parameter ####
-  ALPHA_MEAN: [2.]                  #### test parameter - new version - alpha ####
+  ALPHA_MEAN: [1.]                  #### test parameter - new version - alpha ####
   ALPHA_STD: [0.1]
-  BETA_MEAN: [5.]
-  BETA_STD: [10.]
+  BETA_MEAN: [0.5]
+  BETA_STD: [1.]
   THETA_MEAN: [0.]                 #### test parameter ####
-  THETA_STD: [10.]                 #### test parameter ####
+  THETA_STD: [1.]                 #### test parameter ####
   N_KERNELS: [5]                     #### test parameter ####
   BIAS: True
   BIDIRECTIONAL: False              #### test parameter ####
@@ -23,7 +23,7 @@ MODEL:
   KERNEL_VERSION: gamma_complex
   N_LAYERS: 6
   NAME: DSS
-  NORMALIZATION: batch_norm #layer_norm             #### test parameter ####
+  NORMALIZATION: layer_norm             #### test parameter ####
   POOLING: average 
   PRENORM: False
   SEED: [1112] #[712,8,93,74,812]
@@ -54,6 +54,6 @@ TRAIN:
   SCHEDULER_CONFIG:
     T_max: 250
   TORCH_DEVICE: cpu
-  TRACK_NORMS: False
+  TRACK_NORMS: True
   USE_TQDM: False
   USE_WANDB: False

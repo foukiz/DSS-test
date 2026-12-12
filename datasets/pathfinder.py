@@ -195,4 +195,5 @@ def img2tensor(samples):
 
 
 if __name__ == "__main__":
-    ds = Pathfinder()
+    #ds = Pathfinder()
+    process_data()
